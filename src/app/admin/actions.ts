@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { audit, getPermissionKeys, notifyUser, slugify } from "@/lib/auth/permissions";
 import { getCurrentProfile } from "@/lib/auth/session";
+import { normalizeBrandName, slugCandidates, validateBrandName, validateLogo, LOGO_EXT } from "@/lib/brand-validation";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
 const opt = (fd: FormData, k: string) => { const v = s(fd, k); return v ? v : null; };
@@ -325,4 +326,48 @@ export async function saveSettingsAction(fd: FormData) {
   const rules = { min_order_value: num(fd, "min_order_value"), delivery_charge: num(fd, "delivery_charge"), free_delivery_above: num(fd, "free_delivery_above"), cod_enabled: true, credit_enabled: true, default_due_days: int(fd, "default_due_days", 0), notes: s(fd, "notes") };
   await supabase.from("business_settings").upsert([{ key: "company", value: company, updated_by: profile.id }, { key: "rules", value: rules, updated_by: profile.id }], { onConflict: "key" });
   await log("settings.update", "business_settings", null, { keys: ["company", "rules"] }); done("/admin/settings");
+}
+
+/* Brand create: exactly two inputs (name + logo). ID, slug and metadata are generated here. */
+export type BrandFormState = { error?: string; ok?: boolean };
+
+export async function createBrandAction(_prev: BrandFormState, fd: FormData): Promise<BrandFormState> {
+  const { supabase } = await guard("products:edit");
+  const name = normalizeBrandName(s(fd, "name"));
+  const nameErr = validateBrandName(name);
+  if (nameErr) return { error: nameErr };
+
+  const file = fd.get("logo");
+  const logoFile = file instanceof File ? file : null;
+  const logoErr = validateLogo(logoFile);
+  if (logoErr || !logoFile) return { error: logoErr ?? "Upload a brand logo or photo." };
+
+  // Unique slug: base slug, then base-2, base-3 ... (checked against existing rows).
+  const base = slugify(name) || "brand";
+  let slug = base;
+  for (const candidate of slugCandidates(base, 50)) {
+    const { data: hit } = await supabase.from("brands").select("id").eq("slug", candidate).maybeSingle();
+    if (!hit) { slug = candidate; break; }
+  }
+  const { data: dupName } = await supabase.from("brands").select("id").ilike("name", name).maybeSingle();
+  if (dupName) return { error: "A brand with this name already exists." };
+
+  const path = `brands/${slug}-${crypto.randomUUID().slice(0, 8)}.${LOGO_EXT[logoFile.type as keyof typeof LOGO_EXT]}`;
+  const { error: upErr } = await supabase.storage.from("product-images").upload(path, logoFile, { contentType: logoFile.type, upsert: false });
+  if (upErr) return { error: "Logo upload failed. Check the file and try again." };
+  const logo_url = supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+
+  const { data: created, error: insErr } = await supabase
+    .from("brands")
+    .insert({ name, slug, logo_url, is_active: true })
+    .select("id")
+    .single();
+  if (insErr || !created) {
+    await supabase.storage.from("product-images").remove([path]);
+    return { error: "Could not save the brand. Please try again." };
+  }
+  await log("brand.create", "brands", (created as { id: string }).id, { name, slug });
+  revalidatePath("/admin/brands");
+  revalidatePath("/brands");
+  return { ok: true };
 }
