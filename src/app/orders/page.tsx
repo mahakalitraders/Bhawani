@@ -58,7 +58,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         <section className="mt-8">
           <h2 className="font-display text-lg font-bold text-ink-900">GST invoices</h2>
           <ul className="mt-3 space-y-2">
-            {invoices.map((i) => <li key={i.id} className="rounded-xl bg-white px-4 py-3 text-sm shadow-card"><b>{String(i.invoice_number)}</b> · {formatINR(Number(i.grand_total || 0))} · CGST {formatINR(Number(i.cgst || 0))} · SGST {formatINR(Number(i.sgst || 0))} · IGST {formatINR(Number(i.igst || 0))} · <span className="text-ink-400">{String(i.invoice_date)}</span></li>)}
+            {invoices.map((i) => <li key={i.id} className="rounded-xl bg-white px-4 py-3 text-sm shadow-card"><b>{String(i.invoice_number)}</b> · {formatINR(Number(i.grand_total || 0))} · CGST {formatINR(Number(i.cgst || 0))} · SGST {formatINR(Number(i.sgst || 0))} · IGST {formatINR(Number(i.igst || 0))} · <span className="text-ink-400">{String(i.invoice_date)}</span> · <a className="font-bold text-brand-600" href={`/api/invoices/${i.id}/pdf`} target="_blank" rel="noreferrer">Download PDF</a></li>)}
           </ul>
           <p className="mt-2 text-xs text-ink-400">PDF invoice generation is available from the admin invoice record; billing details come from owner-configured Business Settings.</p>
         </section>

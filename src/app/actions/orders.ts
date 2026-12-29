@@ -82,3 +82,25 @@ export async function markNotificationReadAction(fd: FormData): Promise<void> {
   await supabase.from("notifications").update({ is_read: true }).eq("id", String(fd.get("id") ?? ""));
   revalidatePath("/notifications");
 }
+
+const KYC_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+export async function uploadKycAction(fd: FormData): Promise<void> {
+  const profile = await getCurrentProfile();
+  if (!profile) redirect("/login?next=/account/onboarding");
+  const file = fd.get("file") as File | null;
+  const docType = String(fd.get("document_type") ?? "Shop KYC document").trim().slice(0, 80) || "Shop KYC document";
+  if (!file || file.size === 0) redirect("/account/onboarding?error=no_file");
+  if (!KYC_TYPES.includes(file.type) || file.size > 10 * 1024 * 1024) redirect("/account/onboarding?error=invalid_file");
+  const retailer = await getRetailerForUser(profile.id) as { id: string } | null;
+  if (!retailer) redirect("/account/onboarding?error=no_retailer");
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) redirect("/account/onboarding?error=not_configured");
+  const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const path = `${profile.id}/${Date.now()}-${safe}`;
+  const { error: upErr } = await supabase.storage.from("kyc-documents").upload(path, file, { contentType: file.type, upsert: false });
+  if (upErr) redirect("/account/onboarding?error=upload_failed");
+  const { error } = await supabase.from("retailer_kyc").insert({ retailer_id: retailer.id, document_type: docType, storage_path: path, status: "pending" });
+  if (error) redirect(`/account/onboarding?error=${encodeURIComponent(error.message)}`);
+  revalidatePath("/account/onboarding");
+  redirect("/account/onboarding?saved=1");
+}

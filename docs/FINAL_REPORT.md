@@ -58,3 +58,61 @@ claim_first_owner() RPC: succeeds only if no active owner exists; writes audit r
 8. Build Android on JDK17+SDK machine; set CAPACITOR_SERVER_URL.
 9. Invoice PDF rendering (gap) — approve implementation approach.
 10. Approve production deployment/merge when ready (not done).
+
+---
+
+## Update — Master Completion Pass 2 (security + migration reconciliation)
+
+### Migration reconciliation (Phase 3)
+- Live ledger verified: 0001, 0002, 0003, 0004, 0005, 0006, + new 0007.
+- Local files now match live history 1-to-1: split the earlier combined
+  `20261228000004_complete_workflows.sql` into canonical 0004 (seed+policies),
+  0005 (owner/catalogue RPCs), 0006 (place_order/invoice RPCs), exactly as applied.
+- New `20261228000007_owner_bootstrap_hardening.sql` applied live (see below).
+
+### First-owner security fix (Phase 2) — CRITICAL FIX APPLIED
+- Finding: original `claim_first_owner()` let ANY authenticated user claim
+  owner while none existed. Fixed before any owner registration:
+  old no-arg function dropped; new `claim_first_owner(p_token text)` requires
+  (a) authenticated caller, (b) no owner exists (checked under
+  `pg_advisory_xact_lock('maharani:first-owner')` — race-safe), (c) SHA-256
+  hash of the owner's one-time token pre-stored by the owner in
+  `business_settings.owner_bootstrap_token_hash` (hash only, never the token).
+- Negative test executed live: unauthenticated call rejected
+  `P0001: Not authenticated`; owners count remains 0.
+- Owner steps (SQL Editor, once): store hash via
+  `digest('<TOKEN>','sha256')`, register/verify owner email, sign in,
+  Admin → Business Settings → enter token once. Token is never stored/logged by the app.
+
+### Other fixes this pass
+- Invoice PDF: `GET /api/invoices/[id]/pdf` (pdf-lib) — retailer/finance/owner
+  only, unauthenticated returns 401 (verified live locally), data from the
+  issued invoice snapshot; linked from Admin Invoices + retailer Orders.
+- KYC upload: onboarding form now uploads to private `kyc-documents`
+  (`<user_id>/...`, type/size validated) + creates `retailer_kyc` row.
+- Product image upload: MIME allowlist + 5MB cap enforced server-side.
+- Middleware: `/notifications`, `/requests`, `/account/onboarding` protected.
+- Unit tests: `tests/pricing.test.ts` (node:test) — GST rounding, slab pricing,
+  CGST/SGST vs IGST, FY labels, mobile normalisation: 5/5 PASS (`npm test`).
+
+### SMTP / auth (Phase 4)
+- SMTP host now correctly `smtp.gmail.com:465` (config inspection PASS).
+  Delivery/OTP/reset live tests: NOT TESTED (needs a real owner inbox; no test
+  account exists and records must not be created in production).
+- Auth redirect allow-list still localhost-only — owner must add deployed
+  origins before go-live. Mobile+password remains the secure server-mediated
+  method (no SMS OTP, no client lookup).
+
+### Dependencies (Phase 5)
+Fresh audit unchanged: 8 vulns (1 critical tar via @capacitor/cli dev tooling,
+3 high incl. next-bundled postcss + zod, 4 moderate glob/minimatch via
+capacitor cli). All fixes force breaking majors — not applied blindly.
+Runtime exposure is build/dev-tooling only for tar/glob; Next postcss is
+build-time CSS processing. → FAIL (documented, owner-scheduled upgrade).
+
+### Deployment verdict (pass 2)
+DEPLOYMENT BLOCKED — gates not met: SMTP delivery unverified with a real
+inbox, Preview still shares production Supabase env, audit critical remains,
+live auth/E2E workflows NOT TESTED in an isolated project, owner not yet
+bootstrapped. No production deployment was forced. Android still BLOCKED
+(no JDK/Android SDK: `NO_JAVA`, no `/usr/lib/jvm`).

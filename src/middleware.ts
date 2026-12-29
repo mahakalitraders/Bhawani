@@ -2,7 +2,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
 
-const PROTECTED_PREFIXES = ["/admin", "/orders"];
+const PROTECTED_PREFIXES = ["/admin", "/orders", "/notifications", "/requests", "/account/onboarding"];
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });

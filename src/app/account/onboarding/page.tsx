@@ -3,6 +3,7 @@ import { getCurrentProfile, getRetailerForUser } from "@/lib/auth/session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { ROUTES } from "@/lib/constants";
 import { StatusPill } from "@/components/admin/ui";
+import { uploadKycAction } from "@/app/actions/orders";
 export const dynamic="force-dynamic";
 export default async function Page(){
  const profile=await getCurrentProfile();
@@ -22,6 +23,11 @@ export default async function Page(){
    <h2 className="mt-5 font-bold">KYC documents</h2>
    {kyc.length===0?<p className="text-sm text-ink-500">No KYC uploaded yet. Uploads go to the private KYC bucket via the form below (after sign-in).</p>:<ul className="mt-2 space-y-1 text-sm">{kyc.map(k=><li key={String(k.id)}>{String(k.document_type)} · <StatusPill value={String(k.status)}/></li>)}</ul>}
   </>:<p className="text-sm text-ink-600">No retailer application found for this account. <Link className="font-bold text-brand-600" href={ROUTES.register}>Register your shop</Link> — your pending application is created automatically with the address/GSTIN you provide.</p>}
+  <form action={uploadKycAction} className="mt-5 flex flex-wrap items-end gap-2 rounded-2xl bg-ink-50 p-4">
+   <label className="text-sm"><span className="mb-1 block text-xs font-bold uppercase text-ink-400">Document type</span><input name="document_type" placeholder="e.g. GST certificate, Shop act, PAN" className="h-10 rounded-xl border border-ink-200 bg-white px-3"/></label>
+   <label className="text-sm"><span className="mb-1 block text-xs font-bold uppercase text-ink-400">File (JPG/PNG/WebP/PDF, ≤10MB)</span><input name="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required className="h-10 rounded-xl border border-ink-200 bg-white px-3 py-1.5"/></label>
+   <button className="h-10 rounded-full bg-brand-600 px-5 text-sm font-bold text-white hover:bg-brand-700">Upload to private KYC storage</button>
+  </form>
   <p className="mt-5 text-xs text-ink-400">KYC file uploads: use the secure upload on this page once your retailer record exists — files are stored under your user folder in the private <code>kyc-documents</code> bucket and only authorised staff can view them. For Vercel preview without service storage config, contact Maa Kali Enterprises support via Help.</p>
   <div className="mt-4 flex gap-2"><Link href={ROUTES.account} className="font-semibold text-brand-600">Back to account</Link><Link href={ROUTES.help} className="font-semibold text-brand-600">Help</Link></div>
  </div></div>;

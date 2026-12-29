@@ -192,10 +192,15 @@ export async function updatePasswordAction(_prev: AuthActionState, formData: For
 }
 
 /* ─── First-owner bootstrap (RPC enforces: only if no owner exists) ─────── */
-export async function claimFirstOwnerAction(): Promise<void> {
+export async function claimFirstOwnerAction(fd: FormData): Promise<void> {
   const supabase = await createSupabaseServerClient();
-  if (!supabase) return;
-  await supabase.rpc("claim_first_owner");
+  if (!supabase) redirect("/admin/settings?error=not_configured");
+  // Token is owner-supplied here only (never stored/logged); the DB compares
+  // its SHA-256 hash against the owner-configured bootstrap hash.
+  const token = String(fd.get("bootstrap_token") ?? "").trim();
+  if (token.length < 16) redirect("/admin/settings?error=invalid_token");
+  const { error } = await supabase.rpc("claim_first_owner", { p_token: token });
+  if (error) redirect(`/admin/settings?error=${encodeURIComponent(error.message)}`);
   revalidatePath("/admin", "layout");
   redirect("/admin");
 }

@@ -86,6 +86,8 @@ export async function uploadProductImageAction(fd: FormData) {
   const { supabase, profile } = await guard("products:edit");
   const file = fd.get("file") as File | null; const productId = s(fd, "product_id");
   if (!file || file.size === 0) redirect("/admin/products?error=no_file");
+  const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
+  if (!ALLOWED.includes(file.type) || file.size > 5 * 1024 * 1024) redirect("/admin/products?error=invalid_file");
   const path = `${productId}/${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
   const { error } = await supabase.storage.from("product-images").upload(path, file, { contentType: file.type, upsert: false });
   if (error) redirect("/admin/products?error=upload_failed");
