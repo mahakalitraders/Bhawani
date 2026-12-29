@@ -20,7 +20,7 @@ export function BottomNav() {
   const items = [
     { href: ROUTES.home, label: "Home", icon: Home, match: pathname === "/" },
     { href: `${ROUTES.search}?filter=offers`, label: "Offers", icon: Percent, match: pathname.startsWith("/search") },
-    { href: `${ROUTES.home}#top-brands`, label: "Brands", icon: Store, match: false },
+    { href: "/brands", label: "Brands", icon: Store, match: pathname.startsWith("/brands") },
     { href: ROUTES.account, label: "Wallet", icon: Wallet, match: pathname.startsWith("/account") },
     { href: ROUTES.cart, label: "Cart", icon: ShoppingCart, match: pathname.startsWith("/cart"), badge: count },
   ];

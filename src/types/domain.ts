@@ -53,8 +53,26 @@ export interface Product {
   price: number;
   mrp?: number | null;
   moq: number;
+  /** Per-order cap from the catalogue (null = no cap). */
+  maxOrderQty?: number | null;
   stock: number;
   isActive: boolean;
+  categoryName?: string | null;
+  categorySlug?: string | null;
+  unit?: string | null;
+  gstRate?: number | null;
+  description?: string | null;
+}
+
+export interface ProductPriceTier {
+  minQty: number;
+  maxQty: number | null;
+  unitPrice: number;
+}
+
+export interface ProductImage {
+  url: string;
+  alt: string | null;
 }
 
 export interface OfferHighlight {

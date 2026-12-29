@@ -1,5 +1,7 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { Announcement, Banner, Brand, Category, OfferHighlight, Product, ProductSectionKey } from "@/types/domain";
+import type {
+  Announcement, Banner, Brand, Category, OfferHighlight, Product, ProductImage, ProductPriceTier, ProductSectionKey,
+} from "@/types/domain";
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : v == null ? null : String(v));
@@ -11,6 +13,10 @@ function mapProduct(r: Row): Product {
     brandName: str(r.brand_name), packSize: str(r.pack_size), imageUrl: str(r.image_url),
     price: num(r.price), mrp: r.mrp == null ? null : num(r.mrp),
     moq: num(r.moq) || 1, stock: num(r.stock), isActive: true,
+    maxOrderQty: r.max_order_qty == null ? null : num(r.max_order_qty),
+    categoryName: str(r.category_name), categorySlug: str(r.category_slug),
+    unit: str(r.unit), gstRate: r.gst_rate == null ? null : num(r.gst_rate),
+    description: str(r.description),
   };
 }
 
@@ -154,4 +160,96 @@ export async function getPromotionBanner(): Promise<PromotionBanner | null> {
     linkUrl: str(row.link_url),
     discountPercent: row.discount_percent == null ? null : num(row.discount_percent),
   };
+}
+
+/** Category by slug (active only). */
+export async function getCategoryBySlug(slug: string): Promise<Category | null> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  const { data } = await supabase.from("categories").select("*").eq("slug", slug).eq("is_active", true).maybeSingle();
+  if (!data) return null;
+  const c = data as Row;
+  return { id: String(c.id), name: String(c.name ?? ""), slug: String(c.slug ?? ""), imageUrl: str(c.image_url), sortOrder: num(c.sort_order) };
+}
+
+/** Active child categories of a category (for subcategory chips). */
+export async function getSubcategories(parentId: string): Promise<Category[]> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return [];
+  const { data } = await supabase.from("categories").select("*").eq("parent_id", parentId).eq("is_active", true).order("sort_order").order("name");
+  return ((data ?? []) as Row[]).map((c) => ({
+    id: String(c.id), name: String(c.name ?? ""), slug: String(c.slug ?? ""), imageUrl: str(c.image_url), sortOrder: num(c.sort_order),
+  }));
+}
+
+/** Active brand by slug. */
+export async function getBrandBySlug(slug: string): Promise<Brand | null> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  const { data } = await supabase.from("brands").select("*").eq("slug", slug).eq("is_active", true).maybeSingle();
+  if (!data) return null;
+  const b = data as Row;
+  return { id: String(b.id), name: String(b.name ?? ""), slug: String(b.slug ?? ""), logoUrl: str(b.logo_url) };
+}
+
+/**
+ * Published products for one brand. The RPC has no brand filter, so this searches by
+ * brand name and keeps exact brand matches. Bounded by the catalogue RPC result.
+ */
+export async function getProductsByBrand(brandName: string): Promise<Product[]> {
+  const all = await catalogue(brandName);
+  const target = brandName.toLowerCase();
+  return all.filter((p) => (p.brandName ?? "").toLowerCase() === target);
+}
+
+export interface ProductDetail {
+  product: Product;
+  sku: string;
+  hsnCode: string | null;
+  packSize: string | null;
+  images: ProductImage[];
+  tiers: ProductPriceTier[];
+}
+
+/**
+ * Full product detail for the product page.
+ * - Static fields, images and tiers come from RLS-protected tables.
+ * - Price, stock and retailer-specific pricing come from the server RPC (never trusted from the client).
+ * Tiers are only returned for approved retailers (RLS), so anonymous visitors see none.
+ */
+export async function getProductDetail(slug: string): Promise<ProductDetail | null> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  const { data: row } = await supabase
+    .from("products")
+    .select("id, name, sku, hsn_code, pack_size, status, product_images(url, alt_text, sort_order, is_primary), product_prices(min_qty, max_qty, unit_price)")
+    .eq("slug", slug)
+    .eq("status", "published")
+    .maybeSingle();
+  if (!row) return null;
+  const r = row as Row & { product_images?: Row[]; product_prices?: Row[] };
+
+  // Narrow RPC call by exact name, then pick the matching id (keeps the price/stock source of truth server-side).
+  const name = String(r.name ?? "");
+  const candidates = await catalogue(name);
+  const product = candidates.find((p) => p.id === String(r.id));
+  if (!product) return null;
+
+  const images = (r.product_images ?? [])
+    .slice()
+    .sort((a, b) => Number(b.is_primary) - Number(a.is_primary) || num(a.sort_order) - num(b.sort_order))
+    .map((i) => ({ url: String(i.url), alt: str(i.alt_text) }));
+
+  const tiers = (r.product_prices ?? [])
+    .map((t) => ({ minQty: num(t.min_qty), maxQty: t.max_qty == null ? null : num(t.max_qty), unitPrice: num(t.unit_price) }))
+    .sort((a, b) => a.minQty - b.minQty);
+
+  return { product, sku: String(r.sku ?? ""), hsnCode: str(r.hsn_code), packSize: str(r.pack_size), images, tiers };
+}
+
+/** Related products: same category, excluding the current product. Bounded to `limit`. */
+export async function getRelatedProducts(categorySlug: string | null | undefined, excludeId: string, limit = 12): Promise<Product[]> {
+  if (!categorySlug) return [];
+  const list = await catalogue(undefined, categorySlug);
+  return list.filter((p) => p.id !== excludeId).slice(0, limit);
 }

@@ -11,6 +11,7 @@ import { useCart } from "@/components/cart/cart-provider";
 import { useToast } from "@/components/toast/toast-provider";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
+import { setProductWishlisted } from "@/lib/wishlist-client";
 
 /**
  * Product card — Blinkit-style: image, brand, pack, wholesale price, MRP,
@@ -18,7 +19,7 @@ import { cn } from "@/lib/utils";
  *
  * Phase 1: cart is local-only. Phase 7 enforces MOQ + stock server-side.
  */
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product, layout = "rail" }: { product: Product; layout?: "rail" | "grid" }) {
   const { addItem, updateQuantity, items } = useCart();
   const { toast } = useToast();
   const [wishlisted, setWishlisted] = useState(false);
@@ -32,25 +33,8 @@ export function ProductCard({ product }: { product: Product }) {
   const toggleWishlist = async () => {
     const next = !wishlisted;
     setWishlisted(next);
-    try {
-      const { createSupabaseBrowserClient } = await import("@/lib/supabase/browser");
-      const supabase = createSupabaseBrowserClient();
-      if (!supabase) return;
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      const { data: retailer } = await supabase.from("retailer_profiles").select("id").eq("user_id", user.id).maybeSingle();
-      if (!retailer) return;
-      const rid = (retailer as { id: string }).id;
-      const { data: wl } = await supabase.from("wishlists").select("id").eq("retailer_id", rid).maybeSingle();
-      let wid = (wl as { id: string } | null)?.id;
-      if (!wid) {
-        const { data: created } = await supabase.from("wishlists").insert({ retailer_id: rid }).select("id").single();
-        wid = (created as { id: string } | null)?.id;
-      }
-      if (!wid) return;
-      if (next) await supabase.from("wishlist_items").insert({ wishlist_id: wid, product_id: product.id });
-      else await supabase.from("wishlist_items").delete().eq("wishlist_id", wid).eq("product_id", product.id);
-    } catch { /* keep local state */ }
+    const ok = await setProductWishlisted(product.id, next);
+    if (!ok && next) setWishlisted(false);
   };
 
   const add = () => {
@@ -69,7 +53,12 @@ export function ProductCard({ product }: { product: Product }) {
   };
 
   return (
-    <article className="group relative flex w-40 shrink-0 snap-start flex-col rounded-2xl border border-ink-100 bg-white p-3 shadow-card transition-shadow hover:shadow-lift sm:w-44">
+    <article
+      className={cn(
+        "group relative flex flex-col rounded-2xl border border-ink-100 bg-white p-3 shadow-card transition-shadow hover:shadow-lift",
+        layout === "rail" ? "w-40 shrink-0 snap-start sm:w-44" : "w-full",
+      )}
+    >
       <div className="relative aspect-square overflow-hidden rounded-xl bg-ink-50">
         {product.imageUrl ? (
           <Image

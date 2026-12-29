@@ -39,7 +39,7 @@ export function ShortcutCategories({ categories }: { categories: Category[] }) {
           </Link>
         ))}
 
-        <Link href="#top-brands" className={TILE} aria-label="Featured brands">
+        <Link href="/brands" className={TILE} aria-label="Featured brands">
           <span className={CIRCLE}>
             <Star className="h-8 w-8 text-purple-700" aria-hidden />
           </span>

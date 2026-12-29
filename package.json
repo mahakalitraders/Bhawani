@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit",
     "cap:sync": "npx cap sync",
     "cap:android": "npx cap add android",
-    "test": "node --experimental-strip-types --test tests/pricing.test.ts"
+    "test": "node --experimental-strip-types --test tests/*.test.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.5.2",
