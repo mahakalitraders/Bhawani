@@ -2,37 +2,43 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, LayoutGrid, Search, ShoppingCart, UserRound } from "lucide-react";
+import { Home, Percent, Store, Wallet, ShoppingCart } from "lucide-react";
 import { ROUTES } from "@/lib/constants";
 import { useCart } from "@/components/cart/cart-provider";
 import { cn } from "@/lib/utils";
 
-/** Mobile bottom navigation (touch-friendly, Capacitor-ready). */
+/**
+ * Mobile bottom navigation: Home · Offers · Brands · Wallet · Cart.
+ * Every destination is a real route or in-page anchor. The cart badge is the
+ * real local cart count. "Wallet" opens the account hub (no separate wallet
+ * module exists yet — see report).
+ */
 export function BottomNav() {
   const pathname = usePathname();
   const { count } = useCart();
 
   const items = [
     { href: ROUTES.home, label: "Home", icon: Home, match: pathname === "/" },
-    { href: ROUTES.categories, label: "Categories", icon: LayoutGrid, match: pathname.startsWith("/categories") },
-    { href: ROUTES.search, label: "Search", icon: Search, match: pathname.startsWith("/search") },
+    { href: `${ROUTES.search}?filter=offers`, label: "Offers", icon: Percent, match: pathname.startsWith("/search") },
+    { href: `${ROUTES.home}#top-brands`, label: "Brands", icon: Store, match: false },
+    { href: ROUTES.account, label: "Wallet", icon: Wallet, match: pathname.startsWith("/account") },
     { href: ROUTES.cart, label: "Cart", icon: ShoppingCart, match: pathname.startsWith("/cart"), badge: count },
-    { href: ROUTES.account, label: "Account", icon: UserRound, match: pathname.startsWith("/account") },
   ];
 
   return (
     <nav
       aria-label="Primary"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-ink-100 bg-white/95 backdrop-blur-md sm:hidden"
+      className="fixed inset-x-0 bottom-0 z-50 border-t border-ink-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden"
     >
-      <ul className="grid grid-cols-5">
+      <ul className="mx-auto grid max-w-lg grid-cols-5">
         {items.map(({ href, label, icon: Icon, match, badge }) => (
           <li key={label}>
             <Link
               href={href}
               aria-current={match ? "page" : undefined}
+              aria-label={badge ? `${label}, ${badge} items` : label}
               className={cn(
-                "relative flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold",
+                "relative flex min-h-14 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold",
                 match ? "text-brand-600" : "text-ink-500",
               )}
             >

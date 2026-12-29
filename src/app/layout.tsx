@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { BRAND } from "@/lib/constants";
+import { getUnreadNotificationCount } from "@/lib/data/storefront";
+import { AppSplash } from "@/components/mascot";
 import { CartProvider } from "@/components/cart/cart-provider";
 import { ToastProvider } from "@/components/toast/toast-provider";
 import { Header } from "@/components/storefront/header";
@@ -22,14 +24,16 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const unreadCount = await getUnreadNotificationCount();
   return (
     <html lang="en">
       <body className="flex min-h-screen flex-col font-sans">
         <ToastProvider>
           <CartProvider>
-            <Header />
-            <main className="flex-1 pb-20 sm:pb-0">{children}</main>
+            <AppSplash />
+            <Header unreadCount={unreadCount} />
+            <main className="flex-1 pb-24 md:pb-0">{children}</main>
             <Footer />
             <BottomNav />
           </CartProvider>

@@ -1,5 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import type { Announcement, Banner, Category, OfferHighlight, Product, ProductSectionKey } from "@/types/domain";
+import type { Announcement, Banner, Brand, Category, OfferHighlight, Product, ProductSectionKey } from "@/types/domain";
 
 type Row = Record<string, unknown>;
 const str = (v: unknown) => (typeof v === "string" ? v : v == null ? null : String(v));
@@ -70,6 +70,31 @@ export async function getCategories(): Promise<Category[]> {
   }));
 }
 
+export async function getBrands(): Promise<Brand[]> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return [];
+  const { data } = await supabase.from("brands").select("*").eq("is_active", true).order("name");
+  return ((data ?? []) as Row[]).map((b) => ({
+    id: String(b.id), name: String(b.name ?? ""), slug: String(b.slug ?? ""),
+    logoUrl: str(b.logo_url),
+  }));
+}
+
+/** Unread notification count for the signed-in user (RLS-scoped). 0 when anonymous. */
+export async function getUnreadNotificationCount(): Promise<number> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return 0;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return 0;
+  const { count, error } = await supabase
+    .from("notifications")
+    .select("*", { count: "exact", head: true })
+    .eq("user_id", user.id)
+    .eq("is_read", false);
+  if (error) return 0;
+  return count ?? 0;
+}
+
 export async function getProducts(section: ProductSectionKey): Promise<Product[]> {
   const all = await catalogue();
   if (section === "cosmetics") return all.filter((p) => /cosmet|personal|beauty|care/i.test(p.name + " " + (p.brandName ?? "")));
@@ -97,4 +122,36 @@ export async function getSearchSuggestions(query: string): Promise<string[]> {
   if (!query.trim()) return [];
   const products = await catalogue(query);
   return products.slice(0, 6).map((p) => p.name);
+}
+
+export interface PromotionBanner {
+  id: string;
+  title: string;
+  detail: string | null;
+  linkUrl: string | null;
+  discountPercent: number | null;
+}
+
+/** Admin-configured promotional banner (brand/category/product/retailer promotions). Null when none active. */
+export async function getPromotionBanner(): Promise<PromotionBanner | null> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  const now = new Date().toISOString();
+  const { data } = await supabase
+    .from("promotions")
+    .select("*")
+    .eq("is_active", true)
+    .in("promotion_type", ["brand", "category", "product", "retailer"])
+    .or(`starts_at.is.null,starts_at.lte.${now}`)
+    .order("priority", { ascending: false })
+    .limit(5);
+  const row = ((data ?? []) as Row[]).find((p) => !p.ends_at || String(p.ends_at) >= now);
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    title: String(row.title ?? ""),
+    detail: str(row.detail),
+    linkUrl: str(row.link_url),
+    discountPercent: row.discount_percent == null ? null : num(row.discount_percent),
+  };
 }

@@ -18,6 +18,38 @@
   }
 }
 
+/* ─── Maharani mascot motion ─────────────────────────────────────────────── */
+@keyframes mm-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes mm-crown-shimmer {
+  0%, 100% { opacity: 1; transform: translateY(0) scale(1); }
+  50% { opacity: 0.78; transform: translateY(-1px) scale(1.03); }
+}
+@keyframes mm-parcel-bob {
+  0%, 100% { transform: translateY(0) rotate(-1deg); }
+  50% { transform: translateY(-3px) rotate(1deg); }
+}
+@keyframes mm-sparkle {
+  0%, 100% { opacity: 0.4; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
+}
+@keyframes mm-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes mm-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.mm-float { animation: mm-float 3.4s ease-in-out infinite; }
+.mm-crown-shimmer { animation: mm-crown-shimmer 2.6s ease-in-out infinite; transform-origin: 120px 44px; }
+.mm-parcel-bob { animation: mm-parcel-bob 2.8s ease-in-out infinite; }
+.mm-sparkle { animation: mm-sparkle 2.2s ease-in-out infinite; }
+.mm-spin { animation: mm-spin 0.9s linear infinite; }
+.mm-fade-in { animation: mm-fade-in 0.4s ease both; }
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

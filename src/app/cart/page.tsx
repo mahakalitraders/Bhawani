@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useActionState, useMemo, useRef } from "react";
-import { Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { Minus, Plus, Trash2 } from "lucide-react";
 import { useCart } from "@/components/cart/cart-provider";
-import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { ROUTES } from "@/lib/constants";
 import { formatINR } from "@/lib/utils";
 import { placeOrderAction, type OrderActionState } from "@/app/actions/orders";
+import { MascotEmptyState, OrderProcessingOverlay } from "@/components/mascot";
 
 const init: OrderActionState = {};
 const inputCls = "mt-1 h-10 w-full rounded-xl border border-ink-200 bg-ink-50 px-3 text-sm focus:border-brand-500 focus:bg-white focus:outline-none focus:ring-4 focus:ring-brand-100";
@@ -21,6 +21,7 @@ export default function CartPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
+      {pending ? <OrderProcessingOverlay /> : null}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-2xl font-extrabold text-ink-900 sm:text-3xl">Your cart</h1>
@@ -30,7 +31,7 @@ export default function CartPage() {
       </div>
 
       {items.length === 0 ? (
-        <div className="mt-6"><EmptyState icon={ShoppingCart} title="Your cart is empty" message="Add published wholesale products to place a COD order." ctaLabel="Browse storefront" ctaHref={ROUTES.home} /></div>
+        <div className="mt-6"><MascotEmptyState variant="cart" ctaLabel="Browse storefront" ctaHref={ROUTES.home} /></div>
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
           <ul className="space-y-3 lg:col-span-2">
