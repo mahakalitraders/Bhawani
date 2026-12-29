@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Next.js
+.next/
+out/
+build/
+
+# Env (never commit real secrets)
+.env*.local
+.env
+!.env.example
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS / editor
+.DS_Store
+*.local
+
+# Capacitor (android scaffold is committed; build outputs are not)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/capacitor-cordova-android-plugins/build/
+ios/
+www/
+
+# Misc
+coverage/
+*.tsbuildinfo
+next-env.d.ts
