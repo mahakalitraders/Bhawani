@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { getCategoryBySlug, getProductsByCategory, getSubcategories } from "@/lib/data/storefront";
+import { getCategories, getCategoryBySlug, getProductsByCategory, getSubcategories } from "@/lib/data/storefront";
 import { applyCatalogueQuery, distinctBrands, parseCatalogueParams } from "@/lib/catalogue-query";
 import { ROUTES } from "@/lib/constants";
 import { CatalogueToolbar, CataloguePagination } from "@/components/catalogue/catalogue-toolbar";
@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 export default async function CategoryPage({ params, searchParams }: Params) {
   const { slug } = await params;
   const filters = parseCatalogueParams(await searchParams);
-  const cat = await getCategoryBySlug(slug);
+  const [cat, allCats] = await Promise.all([getCategoryBySlug(slug), getCategories()]);
   if (!cat) notFound();
 
   // Subcategory chips, plus products from this category and its direct children.
@@ -73,9 +73,31 @@ export default async function CategoryPage({ params, searchParams }: Params) {
         </nav>
       ) : null}
 
-      <div className="mt-6">
+      <div className="mt-6 lg:grid lg:grid-cols-[220px_minmax(0,1fr)] lg:gap-6">
+        <aside aria-label="All categories" className="hidden lg:block">
+          <nav className="sticky top-28 rounded-2xl border border-ink-100 bg-white p-3 shadow-card">
+            <p className="px-2 pb-2 text-xs font-bold uppercase tracking-wide text-ink-400">Categories</p>
+            <ul className="space-y-0.5">
+              {allCats.map((c) => (
+                <li key={c.id}>
+                  <Link
+                    href={ROUTES.category(c.slug)}
+                    aria-current={c.slug === cat.slug ? "page" : undefined}
+                    className={c.slug === cat.slug
+                      ? "block rounded-xl bg-brand-600 px-3 py-2 text-sm font-bold text-white"
+                      : "block rounded-xl px-3 py-2 text-sm font-semibold text-ink-700 hover:bg-brand-50 hover:text-brand-700"}
+                  >
+                    {c.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </aside>
+        <div className="min-w-0">
+        <div className="mt-6 lg:mt-0">
         <CatalogueToolbar base={base} filters={filters} brands={brands} total={result.total} />
-      </div>
+        </div>
 
       <div className="mt-5">
         <ProductGrid
@@ -87,6 +109,8 @@ export default async function CategoryPage({ params, searchParams }: Params) {
       </div>
 
       <CataloguePagination base={base} filters={filters} page={result.page} pageCount={result.pageCount} />
+        </div>
+      </div>
     </div>
   );
 }

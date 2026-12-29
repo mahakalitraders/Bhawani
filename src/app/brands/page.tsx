@@ -4,6 +4,7 @@ import { getBrands } from "@/lib/data/storefront";
 import { MascotImage } from "@/components/mascot/mascot-image";
 import { MascotEmptyState } from "@/components/mascot";
 import { ROUTES } from "@/lib/constants";
+import { BrandsHero } from "@/components/storefront/brands-hero";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +21,9 @@ export default async function BrandsPage() {
           <li className="text-ink-800" aria-current="page">Brands</li>
         </ol>
       </nav>
-      <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight text-ink-900 sm:text-3xl">Top brands</h1>
-      <p className="mt-1 text-sm text-ink-500">Brands stocked for wholesale on Maharani Mart.</p>
+      <div className="mt-4">
+        <BrandsHero count={brands.length} />
+      </div>
 
       <div className="mt-6">
         {brands.length === 0 ? (
